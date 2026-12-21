@@ -157,20 +157,10 @@
 
 \begin{respuesta}[b.1 -- Diagrama de componentes y comunicación]
 	\guia{Reemplace el esqueleto por su diagrama. Use líneas continuas para comunicación sincrónica y discontinuas para asíncrona.}
+\begin{center}
+    \includegraphics[width=0.8\linewidth]{Diagrama.png}
+\end{center}
 
-	\begin{center}
-		\begin{tikzpicture}[
-			comp/.style={draw=uteqBlue, fill=uteqBlue!6, rounded corners=2pt, minimum width=3cm, minimum height=0.9cm, align=center, font=\small},
-			sinc/.style={-{Stealth}, thick, uteqBlue},
-			asinc/.style={-{Stealth}, thick, dashed, uteqTeal}
-			]
-			\node[comp] (c1) {Componente 1};
-			\node[comp, right=1.6cm of c1] (c2) {Componente 2};
-			\node[comp, below=1.2cm of c1] (c3) {Componente 3};
-			\draw[sinc] (c1) -- node[above, font=\scriptsize]{protocolo} (c2);
-			\draw[asinc] (c1) -- node[left, font=\scriptsize]{evento} (c3);
-		\end{tikzpicture}
-	\end{center}
 \end{respuesta}
 
 \begin{respuesta}[b.2 -- Funciones separadas y funciones que quedan juntas]
@@ -179,11 +169,11 @@
 		\toprule
 		\textbf{Función del caso} & \textbf{¿Separada o junta?} & \textbf{Con qué componente queda y por qué} \\
 		\midrule
-		Registro de lotes (acopio) & \guia{...} & \guia{...} \\
-		Control de calidad & \guia{...} & \guia{...} \\
-		Pago a productores & \guia{...} & \guia{...} \\
-		Certificado fitosanitario & \guia{...} & \guia{...} \\
-		Portal de compradores & \guia{...} & \guia{...} \\
+		Registro de lotes (acopio) & {Junta} & {Queda el núcleo con calidad y pagos, cada centro guarda los lotes localmente durante los cortes de internet y ya luego los sincroniza} \\
+		Control de calidad & {Junta} & {Queda en el núcleo con el registro de lotes, porque revisa losd atos del lote antes de aprobarlo.} \\
+		Pago a productores & {Junta} & {Queda en el núcleo con calidad, para verificar la aprobación y evitar pagos duplicados, no espera al servicio de certificados.} \\
+		Certificado fitosanitario & {Separada} & {Queda en un trabajador de certificados que recibe tareas de una cola, de esta forma la espera de hasta 30 segundos del servicio externo no bloquea los pagos.} \\
+		Portal de compradores & {Separada} & {Queda en una aplicación de consulta con recursos propios. Las visitas de compradores no ralentizan el registro en los centros de acopio.} \\
 		\bottomrule
 	\end{tabularx}
 	\renewcommand{\arraystretch}{1}
@@ -199,10 +189,10 @@
 		\toprule
 		\textbf{Interacción} & \textbf{Síncrona o asíncrona} & \textbf{Tecnología} & \textbf{Si el receptor está caído} & \textbf{Justificación con datos del caso} \\
 		\midrule
-		1. El centro de acopio registra un lote & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		2. Se solicita el certificado al servicio externo & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		3. Un comprador consulta el estado de su lote & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		4. Al aprobarse la calidad, se genera el pago & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
+		1. El centro de acopio registra un lote & {Asíncrona hacia la central} & {Almacenamiento local y sincronización por HTTPS} & {El lote queda guardado en el centro y se reenvía al recuperar la conexión.} & {El internet se corta varias veces al día durante 10 a 40 minutos.} \\
+		2. Se solicita el certificado al servicio externo & {Asíncrona desde el núcleo} & {Cola RabbitMQ} & {La solicitud permanece en la cola para reintentarla} & {El servicio externo tarda hasta 30 segundos y no debe bloquear los pagos.} \\
+		3. Un comprador consulta el estado de su lote & {Síncrona} & {REST por HTTPS} & {El portal informa que la consulta no está disponible temporalmente.} & {El comprador necesita su respuesta inmediata, el portal está separado para no ralentizar el registro} \\
+		4. Al aprobarse la calidad, se genera el pago & {Síncrona dentro del núcleo} & {Módulo del núcleo y transacción en MySQL} & {Si falla el módulo o la base de datos, no se confirma el pago, se reintenta sin duplicarlo} & {Calidad y pagos quedan juntos para validad la aprobación sin depender del certificado} \\
 		\bottomrule
 	\end{tabularx}
 	\renewcommand{\arraystretch}{1}
@@ -210,8 +200,8 @@
 \end{respuesta}
 
 \begin{respuesta}[c.2 -- ¿Cola de mensajes o registro de eventos?]
-	\textbf{Para las interacciones asíncronas elijo:} \guia{cola de mensajes / registro de eventos / ambos.}\\
-	\textbf{Justificación (orden de los mensajes, si hay que volver a leer eventos pasados, número de consumidores, costo de operación):} \guia{...}
+	\textbf{Para las interacciones asíncronas elijo:} {RabbitMQ}\\
+	\textbf{Justificación (orden de los mensajes, si hay que volver a leer eventos pasados, número de consumidores, costo de operación):} {Elijo RabbitMQ porque necesito conservar y reintentar las solicitudes de certificados cuando el servicio externo tarda 30 segundos o no responde.}
 	\vspace{1.2cm}
 \end{respuesta}
 
@@ -224,7 +214,7 @@
 		\toprule
 		\textbf{Contenedor (servicio)} & \textbf{Servidor} & \textbf{Red(es)} & \textbf{Volumen} & \textbf{Por qué ahí} \\
 		\midrule
-		\guia{...} & \guia{S1/S2/S3} & \guia{...} & \guia{sí/no} & \guia{...} \\
+		{N} & \guia{S1/S2/S3} & \guia{...} & \guia{sí/no} & \guia{...} \\
 		\guia{...} & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
 		\guia{...} & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
 		\guia{...} & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
