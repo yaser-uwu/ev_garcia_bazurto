@@ -214,10 +214,12 @@
 		\toprule
 		\textbf{Contenedor (servicio)} & \textbf{Servidor} & \textbf{Red(es)} & \textbf{Volumen} & \textbf{Por qué ahí} \\
 		\midrule
-		{N} & \guia{S1/S2/S3} & \guia{...} & \guia{sí/no} & \guia{...} \\
-		\guia{...} & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		\guia{...} & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		\guia{...} & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
+		{Núcleo: lotes, calidad y pagos} & {S1} & {Red privada de operaciones} & {no} & {Atiende los registros de los centros sin compartir recursos con el portal} \\
+		{MySQL principal} & {S1} & {Red privada de operaciones} & {Sí} & {Conserva lotes, resultados de calidad y pagos aunque se reemplace el contenedor} \\
+		{Portal de compradores} & {S2} & {Red privada del portal} & {No} & {Las visitas de compradores consumen recursos de S2, sin ralentizar S1} \\
+		{Base de consulta del portal} & {S2} & {Red privada del portal} & {Sí} & {Permite consultar los estados sin cargar MySQL principal} \\
+        {RabbitMQ} & {S3} & {Red privada de trabajos} & {Sí} & {Guarda solicitudes pendientes de certificados y actualizaciones del portal} \\
+        {Trabajador de certificados y actualizador del portal} & {S3} & {Red orivada de trabajos, conexion privada hacia S2} & {No} & {Procesan tareas pendientes sin bloquear el núcleo} \\
 		\bottomrule
 	\end{tabularx}
 	\renewcommand{\arraystretch}{1}
@@ -225,10 +227,10 @@
 \end{respuesta}
 
 \begin{respuesta}[d.2 -- Justificación]
-	\textbf{Cómo evito que el portal afecte al registro de lotes:} \guia{...}
+	\textbf{Cómo evito que el portal afecte al registro de lotes:} {El portal y su base de consulta funcionan en S2, mientras el registro y MySQL principal están en S1. Si entran muchos compradores, sus consultas usan los recursos de S2. Los cambios de estado llegan al portal mediante RabbitMQ, sin hacer una consulta al núcleo por cada comprador.}
 	\vspace{0.8cm}
 
-	\textbf{Cómo actualizo un servicio sin perder datos:} \guia{...}
+	\textbf{Cómo actualizo un servicio sin perder datos:} {Con Docker compose reemplazo el contenedor del servicio que se actualiza, manteniendo los volúmenes persistentes de MySQL, la base de consulta y RabbitMQ. Antes de actualizar hago una copia de seguridad de las bases de datos y compruebo que los cambios de estructura sean compatibles. Los mensajes pendientes permanecen en RabbitMQ para procesarse cuando vuelve el trabajador.}
 	\vspace{0.8cm}
 \end{respuesta}
 
@@ -236,14 +238,14 @@
 \inciso{e}{0,5/10, Unidad I} Cuando un centro de acopio pierde el internet durante 40 minutos, el sistema queda dividido en dos partes que no se comunican. Decide qué debe priorizar el sistema en ese momento: \textbf{seguir registrando lotes}, aunque la sede central vea datos desactualizados (disponibilidad), o \textbf{rechazar registros} hasta que vuelva la conexión (consistencia). Justifica tu decisión con el modelo CAP. Explica cómo se pondrían de acuerdo los datos cuando vuelva la conexión, por ejemplo qué pasa si el mismo lote se registró dos veces.
 
 \begin{respuesta}[e -- Decisión según el modelo CAP]
-	\textbf{Mi sistema prioriza:} \guia{disponibilidad (AP) / consistencia (CP).}\\
-	\textbf{Justificación con el modelo CAP y los datos del caso:} \guia{...}
+	\textbf{Mi sistema prioriza:} {disponibilidad (AP).}\\
+	\textbf{Justificación con el modelo CAP y los datos del caso:} {Durante un corte de internet de hasta 40 minutos, el centro y la sede central no pueden comunicarse. Prefiero que el centro siga registrando lotes en su almacenamiento local, aunque la sede central vea datos desactualizados temporalmente, así no se pierde el trabajo de acopio durante la cosecha, cuando se registran 3000 lotes diarios. Ante esa partición de red, priorizo la disponibilidad del registro y acepto consistencia temporal.}
 	\vspace{1.0cm}
 
-	\textbf{Cómo se reconcilian los datos al volver la conexión:} \guia{...}
+	\textbf{Cómo se reconcilian los datos al volver la conexión:} {El centro envía los registros que guardó localmente. La sede central confirma cuáles recibió y el centro marca esos registros como sincronizados. Si hay datos contradictorios sobre un mismo lote, se señalan para revisión antes de aprobar calidad o generar un pago.}
 	\vspace{1.0cm}
 
-	\textbf{Cómo evito que un lote quede registrado dos veces:} \guia{...}
+	\textbf{Cómo evito que un lote quede registrado dos veces:} {Cada lote y cada operación de registro tienen identificadores únicos. Si el centro reenvía una operación ya recibida, la sede central reconoce su identificador y devuelve la confirmación anterior sin crear otro registro. Si dos registros distintos parecen corresponder al mismo lote físico, se bloquea su procesamiento y se revisan antes de pagar.}
 	\vspace{0.8cm}
 \end{respuesta}
 
