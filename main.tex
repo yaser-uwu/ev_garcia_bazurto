@@ -132,9 +132,9 @@
 		Portal lento que bloquea el registro de lotes & {al ser un monolito de igual forma, no ayudaría con el portal lento pq todo sigue estando dentro de un mismo proyecto } & {Resuelve si todo se despliega por separado, así cada cosa tiene su recurso, así mismo el protal tendría sus propios recursos} & {Lo mismo, como es por microservicios todo estaría por separado, entonces tambien resolvería} & {Tambien resolvería porque en la cola de mensajes quedarían registros pendientes acumulados, y estos no retrasarían los registros como tal} \\
 		Servicio de certificados que tarda 30 s & {No cambia, ya que la llamada externa sigue dentro del flujo de pago} & {Resuelve porque se separa el servicio a que se ejecute en segundo plano por ejemplo} & {No cambia ya que al ser síncrono, el pago debe esperar la respuesta REST} & {Resuelve, pero solo ayuda a que no se bloquee el pago, ya que se acumula en la cola y quedaría como pendiente de momento} \\
 		Cortes de internet de 10 a 40 min & {No cambia, al menos que tengan un almacenamiento local} & {  No cambia por lo mismo, de nada sirven los servicios externos si no hay internet} & {No cambia porque falaría la petición por problemas de red} & {Resuelve ya que si para la cola de mensajes usamos apache kafka por ejemplo, los mensajes se guardan localmente y luego se reenvían al recuperar la red} \\
-		Actualizar sin detener el sistema & {No cambia porque al ser monolítico hay que detener e iniciar el sistema de nuevo de forma completa} & {Resuelve ya que se actualizarian los servicios por separado} & { } & \guia{...} \\
-		Equipo de 4 desarrolladores & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		Costo de operación con 3 servidores & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
+		Actualizar sin detener el sistema & {No cambia porque al ser monolítico hay que detener e iniciar el sistema de nuevo de forma completa} & {Resuelve ya que se actualizarian los servicios por separado} & {Resuelve tambien porque actualizariamos los servicios de forma independiente, por separado} & {Resuelve, ya que hay persistencia para los mensajes, entonces en lo que se actualiza algo, los mensajes siguen persistiendo} \\
+		Equipo de 4 desarrolladores & {Resuelve, porque al ser modular hay menos complejidad de desarrollo} & {Empeora un poco porque hay que integrar más cosas y consumir recursos} & {Empeora porque requiere más despliegues} & {Empeora porque ahora se exigiría administrar el bróker y los reintentos} \\
+		Costo de operación con 3 servidores & {Resuelve ya que es un monolito entonces se ahorran por esa parte} & {Empeora porque habrán varios servicios consumiendo recursos} & {Empeora porque habran mas contenedores} & {Empeora ya que el bróker consume recursos y ocupa almacenamiento persistente} \\
 		\bottomrule
 	\end{tabularx}
 	\renewcommand{\arraystretch}{1}
@@ -142,13 +142,13 @@
 \end{respuesta}
 
 \begin{respuesta}[a.2 -- Decisión y opciones descartadas]
-	\textbf{Opción elegida (o combinación):} \guia{...}
+	\textbf{Opción elegida (o combinación):} {Elijo un monolito modular donde lo que es registro, calidad y pagos estén claramente separados, y aparte un portal desplegado, un trabajador de certificados y una cola persistente para los trabajos que pueden esperar. En cada centro de acopio habría una pequeña aplicación con almacenamiento local para registrar durante los cortes y sincronizar después.}
 	\vspace{0.8cm}
 
-	\textbf{Por qué descarto cada una de las otras opciones (con datos del caso):} \guia{...}
+	\textbf{Por qué descarto cada una de las otras opciones (con datos del caso):} {Descarto SOA porque introducirá más infraestructura y contratos para un sistema de este tamaño. Descarto Microservicios exclusivamente síncronos porque trasladarían el bloqueo de certificados a llamadas de red. Descarto convertir todo a microservicios con eventos por su costo operativo.}
 	\vspace{1.6cm}
 
-	\textbf{Qué pierdo al elegir esta opción:} \guia{...}
+	\textbf{Qué pierdo al elegir esta opción:} {Lo único que pierdo es independencia de despliegue entre registro, calidad y pagos ya que esos tres módulos aún se actualizan juntos, pero es lo que hay.}
 	\vspace{0.8cm}
 \end{respuesta}
 
